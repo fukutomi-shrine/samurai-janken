@@ -1,184 +1,957 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>癒しの夜空</title>
-  <style>
-    body {
-      margin: 0;
-      overflow: hidden;
-      background: black;
-    }
-
-    canvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 0;
-    }
-
-    @keyframes shoot-diagonal {
-      0% { opacity: 1; transform: translate(0, 0); }
-      100% { opacity: 0; transform: translate(-300px, 300px); }
-    }
-
-    @keyframes shoot-vertical {
-      0% { opacity: 1; transform: translate(0, 0); }
-      100% { opacity: 0; transform: translate(0, 300px); }
-    }
-
-    @keyframes shoot-opposite {
-      0% { opacity: 1; transform: translate(0, 0); }
-      100% { opacity: 0; transform: translate(300px, 300px); }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <title>侍じゃんけん大戦v1</title>
+    <style>
+        body {
+            background: linear-gradient(135deg, #1e3a8a, #581c87, #be185d);
+            color: white; 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            padding: 15px;
+            margin: 0; 
+            min-height: 100vh;
+            overflow-x: auto;
+        }
+        
+        .card { 
+            background: rgba(255,255,255,0.15); 
+            border-radius: 10px; 
+            padding: 12px; 
+            margin: 12px auto; 
+            max-width: 450px; 
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.2);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.3);
+        }
+        
+        .setup-card { 
+            transform: scale(1.0); 
+            margin: 40px auto; 
+            max-width: 450px;
+        }
+        
+        .btn { 
+            background: linear-gradient(45deg, #3b82f6, #1d4ed8); 
+            color: white; 
+            border: none; 
+            padding: 12px 20px; 
+            font-size: 14px; 
+            font-weight: bold; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            margin: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+        
+        .hand-btn { 
+            background: linear-gradient(45deg, #3b82f6, #1d4ed8); 
+            color: white; 
+            border: none; 
+            padding: 12px; 
+            font-size: 12px; 
+            font-weight: bold; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            margin: 6px; 
+            min-width: 70px;
+            transition: all 0.3s ease;
+        }
+        
+        .hand-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+        }
+        
+        .hidden { display: none; }
+        .big { font-size: 2.5rem; font-weight: bold; color: #fcd34d; }
+        .result { font-size: 1.3rem; font-weight: bold; margin: 15px 0; }
+        .win { color: #4ade80; } 
+        .lose { color: #f87171; } 
+        .draw { color: #facc15; }
+        .emoji { font-size: 1.8rem; margin: 8px; }
+        
+        /* 戦場のスタイル */
+        .battlefield {
+            margin: 15px 0;
+            padding: 12px;
+            background: linear-gradient(180deg, #0f766e, #166534);
+            border-radius: 10px;
+            position: relative;
+            border: 2px solid #047857;
+        }
+        
+        .log {
+            width: 100%;
+            height: 70px;
+            background: linear-gradient(45deg, #92400e, #a16207, #92400e);
+            border-radius: 35px;
+            position: relative;
+            box-shadow: 0 5px 12px rgba(0,0,0,0.3);
+            border: 2px solid #451a03;
+            margin: 12px 0;
+        }
+        
+        .positions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 70px;
+            position: relative;
+            padding: 0 6px;
+        }
+        
+        .position {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: all 0.3s ease;
+            position: relative;
+            background: rgba(255,255,255,0.1);
+            border: 2px dashed rgba(255,255,255,0.3);
+        }
+        
+        .samurai {
+            background: linear-gradient(45deg, #3b82f6, #1d4ed8) !important;
+            border: 2px solid #1e40af !important;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.6);
+        }
+        
+        .oni {
+            background: linear-gradient(45deg, #dc2626, #991b1b) !important;
+            border: 2px solid #7f1d1d !important;
+            box-shadow: 0 0 12px rgba(220, 38, 38, 0.6);
+        }
+        
+        .active-samurai {
+            animation: activeGlow 2s ease-in-out infinite alternate;
+            transform: scale(1.1);
+            z-index: 10;
+        }
+        
+        .samurai-type {
+            position: absolute;
+            bottom: -20px;
+            font-size: 0.6rem;
+            background: rgba(59, 130, 246, 0.8);
+            padding: 1px 4px;
+            border-radius: 8px;
+            white-space: nowrap;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        
+        .water {
+            position: absolute;
+            bottom: -30px;
+            left: 0;
+            right: 0;
+            height: 25px;
+            background: linear-gradient(90deg, #0ea5e9, #0284c7, #0ea5e9);
+            animation: water 3s ease-in-out infinite;
+            border-radius: 12px;
+        }
+        
+        .position-numbers {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding: 0 20px;
+            font-size: 0.7rem;
+            opacity: 0.7;
+        }
+        
+        .armies-status {
+            display: flex;
+            justify-content: space-between;
+            margin: 15px 0;
+            padding: 12px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+        
+        .army-info {
+            text-align: center;
+            flex: 1;
+        }
+        
+        .army-info h3 {
+            margin: 0 0 8px 0;
+            font-size: 1.0rem;
+        }
+        
+        .army-count {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #fcd34d;
+        }
+        
+        .current-battle {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 6px;
+            margin: 12px 0;
+            border: 2px solid #fcd34d;
+        }
+        
+        .item-area {
+            background: rgba(220, 38, 38, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border: 2px solid rgba(220, 38, 38, 0.3);
+        }
+        
+        .item-grid {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 10px 0;
+        }
+        
+        .item-slot {
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .item-icon {
+            font-size: 1.8rem;
+            margin-bottom: 4px;
+            opacity: 0.3;
+            transition: all 0.3s ease;
+        }
+        
+        .item-icon.active {
+            opacity: 1;
+            animation: itemGlow 2s ease-in-out infinite alternate;
+        }
+        
+        .item-icon:hover.active {
+            transform: scale(1.1);
+        }
+        
+        .item-name {
+            font-size: 0.7rem;
+            margin: 2px 0;
+        }
+        
+        .item-count {
+            font-size: 0.8rem;
+            color: #fcd34d;
+        }
+        
+        .foresight-area {
+            background: rgba(250, 204, 21, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            border: 2px solid #facc15;
+            animation: foresightGlow 2s ease-in-out infinite alternate;
+        }
+        
+        /* アニメーション */
+        @keyframes activeGlow {
+            0% { box-shadow: 0 0 12px rgba(59, 130, 246, 0.6); }
+            100% { box-shadow: 0 0 20px rgba(59, 130, 246, 1); }
+        }
+        
+        @keyframes itemGlow {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0.8; transform: scale(1.05); }
+        }
+        
+        @keyframes foresightGlow {
+            0% { box-shadow: 0 0 15px rgba(250, 204, 21, 0.5); }
+            100% { box-shadow: 0 0 25px rgba(250, 204, 21, 0.8); }
+        }
+        
+        @keyframes water {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(-4px); }
+        }
+        
+        .active-item-notice {
+            background: linear-gradient(45deg, #dc2626, #991b1b);
+            color: white;
+            padding: 6px;
+            border-radius: 4px;
+            margin: 8px 0;
+            font-size: 0.8rem;
+            font-weight: bold;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+    </style>
 </head>
 <body>
 
-<canvas id="bgCanvas"></canvas>
+<div id="setup">
+    <div class="card setup-card">
+        <h1 style="font-size: 1.8rem; margin-bottom: 15px;">⚔️ 侍じゃんけん大戦v1 ⚔️</h1>
+        <div style="font-size: 1.1rem; margin: 15px 0; color: #86efac;">
+            神剣を駆使して鬼軍団を撃退せよ！
+        </div>
+        <div style="margin: 20px 0; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+            <p style="font-size: 0.9rem; margin: 8px 0;">🎯 <strong>ルール</strong></p>
+            <p style="font-size: 0.8rem; margin: 6px 0;">• 侍軍団(1-5)で鬼軍団(6-10)と対戦</p>
+            <p style="font-size: 0.8rem; margin: 6px 0;">• 勝利：全侍前進、新侍出現</p>
+            <p style="font-size: 0.8rem; margin: 6px 0;">• 敗北：侍落下、全鬼前進</p>
+            <p style="font-size: 0.8rem; margin: 6px 0;">• 3戦毎に神剣獲得</p>
+        </div>
+        <div style="margin: 15px 0; padding: 12px; background: rgba(59, 130, 246, 0.2); border-radius: 8px;">
+            <h4 style="color: #93c5fd; margin: 0 0 8px 0;">鬼の種類</h4>
+            <p style="font-size: 0.7rem; margin: 4px 0;">👹 赤鬼 - 通常の敵</p>
+            <p style="font-size: 0.7rem; margin: 4px 0;">👿 青鬼 - 強敵（引き分けでも勝利）</p>
+        </div>
+        <div style="margin: 15px 0; padding: 12px; background: rgba(220, 38, 38, 0.2); border-radius: 8px;">
+            <h4 style="color: #fca5a5; margin: 0 0 8px 0;">神剣の力</h4>
+            <p style="font-size: 0.7rem; margin: 4px 0;">🔥 炎の剣 - 必勝の力</p>
+            <p style="font-size: 0.7rem; margin: 4px 0;">💧 水の剣 - 引き分け→勝利（青鬼とは相殺）</p>
+            <p style="font-size: 0.7rem; margin: 4px 0;">🌙 月の剣 - 相手の手を予知</p>
+        </div>
+        <button class="btn" onclick="startGame()" style="font-size: 16px; padding: 15px 30px;">
+            🚀 戦闘開始！
+        </button>
+    </div>
+</div>
+
+<div id="game" class="hidden">
+    <div class="card">
+        <h1 style="font-size: 1.5rem; margin-bottom: 12px;">⚔️ 侍じゃんけん大戦v1</h1>
+        
+        <div class="battlefield">
+            <div class="current-battle">
+                <h4 style="margin: 0 0 6px 0; color: #fcd34d; font-size: 0.8rem;">現在の対戦</h4>
+                <div style="display: flex; justify-content: center; align-items: center; gap: 15px;">
+                    <div style="text-align: center;">
+                        <div id="currentSamuraiEmoji" style="font-size: 1.6rem;">🥷</div>
+                        <div id="currentSamuraiType" style="font-size: 0.7rem; color: #93c5fd;">侍</div>
+                    </div>
+                    <div style="font-size: 1.1rem; color: #fcd34d;">VS</div>
+                    <div style="text-align: center;">
+                        <div id="currentOniEmoji" style="font-size: 1.6rem;">👹</div>
+                        <div id="currentOniType" style="font-size: 0.7rem; color: #fca5a5;">赤鬼</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="log">
+                <div class="positions" id="positions">
+                    <!-- ポジションは動的に生成 -->
+                </div>
+            </div>
+            <div class="position-numbers">
+                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+                <span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+            </div>
+            <div class="water"></div>
+        </div>
+    </div>
+
+    <div class="card" id="gameCard">
+        <div id="countdown" class="hidden">
+            <div id="countText" class="big"></div>
+        </div>
+        
+        <div id="result" class="hidden">
+            <div style="display: flex; justify-content: space-around; margin: 15px 0;">
+                <div style="font-size: 0.9rem;">
+                    <div>侍の手</div>
+                    <div id="playerHand" class="emoji"></div>
+                    <div id="playerChoice" style="font-weight: bold;"></div>
+                </div>
+                <div style="font-size: 1.3rem; color: #fcd34d; font-weight: bold;">VS</div>
+                <div style="font-size: 0.9rem;">
+                    <div>鬼の手</div>
+                    <div id="aiHand" class="emoji"></div>
+                    <div id="aiChoice" style="font-weight: bold;"></div>
+                </div>
+            </div>
+            <div id="gameResult" class="result"></div>
+            <div id="battleOutcome" style="font-size: 1.0rem; margin: 12px 0; font-weight: bold;"></div>
+        </div>
+
+        <div id="buttons">
+            <!-- アイテムエリア -->
+            <div class="item-area">
+                <h4 style="color: #fca5a5; margin: 0 0 8px 0; font-size: 0.9rem;">⚔️ 神剣コレクション</h4>
+                <div class="item-grid">
+                    <div class="item-slot" onclick="useItem('fire')">
+                        <div id="fireItem" class="item-icon">🔥</div>
+                        <div class="item-name" style="color: #fca5a5;">炎の剣</div>
+                        <div id="fireCount" class="item-count">×0</div>
+                    </div>
+                    <div class="item-slot" onclick="useItem('water')">
+                        <div id="waterItem" class="item-icon">💧</div>
+                        <div class="item-name" style="color: #93c5fd;">水の剣</div>
+                        <div id="waterCount" class="item-count">×0</div>
+                    </div>
+                    <div class="item-slot" onclick="useItem('moon')">
+                        <div id="moonItem" class="item-icon">🌙</div>
+                        <div class="item-name" style="color: #facc15;">月の剣</div>
+                        <div id="moonCount" class="item-count">×0</div>
+                    </div>
+                </div>
+                <div id="activeItemNotice" class="hidden active-item-notice"></div>
+            </div>
+            
+            <div id="foresightArea" class="hidden foresight-area">
+                <h4 style="color: #facc15; margin: 0 0 8px 0; font-size: 0.9rem;">🌙 月の剣発動中</h4>
+                <div style="text-align: center; font-size: 1.5rem; margin: 8px 0;">
+                    相手は <span id="aiPreview" style="color: #dc2626; font-weight: bold;"></span> を出す！
+                </div>
+            </div>
+            
+            <h3 style="font-size: 1.0rem; margin: 12px 0;">侍の技を選択せよ！</h3>
+            <div style="margin: 12px 0;">
+                <button class="hand-btn" onclick="play('グー')">
+                    <div class="emoji">✊</div>
+                    <div>グー</div>
+                </button>
+                <button class="hand-btn" onclick="play('チョキ')">
+                    <div class="emoji">✌️</div>
+                    <div>チョキ</div>
+                </button>
+                <button class="hand-btn" onclick="play('パー')">
+                    <div class="emoji">✋</div>
+                    <div>パー</div>
+                </button>
+            </div>
+        </div>
+
+        <div id="next" class="hidden">
+            <button class="btn" onclick="nextBattle()">次の戦闘</button>
+        </div>
+    </div>
+
+    <button class="btn" onclick="reset()" style="background: #dc2626;">🔄 戦場リセット</button>
+</div>
+
+<div id="victory" class="hidden">
+    <div class="card" style="background: linear-gradient(45deg, #3b82f6, #1d4ed8);">
+        <div style="font-size: 4rem; margin-bottom: 15px;">👑</div>
+        <h1 style="font-size: 2rem; margin-bottom: 15px;">鬼軍団撃破！</h1>
+        <p style="font-size: 1.1rem; margin: 15px 0;">
+            見事！侍軍団が鬼を川の向こうに追い払いました！<br>
+            平和が戻りました！
+        </p>
+        <div id="victoryStats" style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 6px; margin: 15px 0; font-size: 0.9rem;"></div>
+        <button class="btn" onclick="reset()">新たな戦いに挑む</button>
+    </div>
+</div>
+
+<div id="defeat" class="hidden">
+    <div class="card" style="background: linear-gradient(45deg, #dc2626, #991b1b);">
+        <div style="font-size: 4rem; margin-bottom: 15px;">💀</div>
+        <h1 style="font-size: 2rem; margin-bottom: 15px; color: #fca5a5;">侍軍団全滅...</h1>
+        <p style="font-size: 1.1rem; margin: 15px 0;">
+            無念...最後の侍も川に落ちてしまいました。<br>
+            鬼軍団の勝利です...
+        </p>
+        <div id="defeatStats" style="background: rgba(0,0,0,0.5); padding: 15px; border-radius: 6px; margin: 15px 0; font-size: 0.9rem;"></div>
+        <button class="btn" onclick="reset()">雪辱を果たす</button>
+    </div>
+</div>
 
 <script>
-  const canvas = document.getElementById('bgCanvas');
-  const ctx = canvas.getContext('2d');
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
+var game = {
+    samuraiArmy: [],
+    oniArmy: [],
+    currentSamurai: null,
+    currentOni: null,
+    totalWins: 0,
+    totalLoses: 0,
+    totalGames: 0,
+    phase: 'ready',
+    items: {
+        fire: 0,
+        water: 0,
+        moon: 0
+    },
+    activeItem: null,
+    foresightMode: false,
+    aiNextChoice: null
+};
 
-  const isMobile = window.innerWidth < 768;
-  const sizeFactor = isMobile ? 0.5 : 0.7;
+var samuraiTypes = [
+    { name: '侍', emoji: '🥷', power: 'normal', chance: 1.0 }
+];
 
-  const colorOptions = [
-    [255, 255, 255],
-    [255, 255, 230],
-    [200, 220, 255],
-    [255, 220, 230],
-    [220, 210, 255],
-    [255, 240, 180]
-  ];
+var oniTypes = [
+    { name: '赤鬼', emoji: '👹', power: 'normal', chance: 0.6 },
+    { name: '青鬼', emoji: '👿', power: 'strong', chance: 0.4 }
+];
 
-  let stars = [];
-  for (let i = 0; i < 452; i++) {
-    const x = Math.random() * canvas.width;
-    const y = Math.random() * canvas.height;
-    const bias = Math.exp(-Math.pow((y - x) / canvas.width, 2));
-    if (Math.random() < bias * 2) {
-      const r = sizeFactor * (0.35 + Math.random() * 1.4);
-      const color = colorOptions[Math.floor(Math.random() * colorOptions.length)];
-      stars.push({
-        x: x,
-        y: y,
-        r: r,
-        dx: 0.015 + (r / 2), // 小さい星ほど遅く
-        alpha: (0.3 + Math.random() * 0.7) * bias, // 中心ほど明るく
-        twinkleSpeed: 0.005 + Math.random() * 0.01,
-        color: color,
-        blur: r < 1 ? 3 : 6 // 小さい星ほどグロー控えめ
-      });
+var itemTypes = [
+    { name: '炎の剣', emoji: '🔥', effect: 'win', description: '次の戦闘で必ず勝利' },
+    { name: '水の剣', emoji: '💧', effect: 'draw_win', description: '引き分けを勝利に変換' },
+    { name: '月の剣', emoji: '🌙', effect: 'foresight', description: '相手の手を事前に確認' }
+];
+
+var choices = ['グー', 'チョキ', 'パー'];
+var emojis = { 'グー': '✊', 'チョキ': '✌️', 'パー': '✋' };
+
+// 互換性を考慮した関数定義
+function findInArray(array, condition) {
+    for (var i = 0; i < array.length; i++) {
+        if (condition(array[i])) {
+            return array[i];
+        }
     }
-  }
+    return null;
+}
 
-  function drawGround() {
-    const gradient = ctx.createLinearGradient(0, canvas.height - 150, 0, canvas.height);
-    gradient.addColorStop(0, 'rgba(0,0,0,0.0)');
-    gradient.addColorStop(1, 'rgba(0,0,0,0.6)');
-    ctx.fillStyle = gradient;
-
-    ctx.beginPath();
-    ctx.moveTo(0, canvas.height);
-    ctx.lineTo(0, canvas.height - 80);
-    ctx.lineTo(canvas.width * 0.3, canvas.height - 120);
-    ctx.lineTo(canvas.width * 0.6, canvas.height - 70);
-    ctx.lineTo(canvas.width * 0.9, canvas.height - 110);
-    ctx.lineTo(canvas.width, canvas.height - 80);
-    ctx.lineTo(canvas.width, canvas.height);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    for (let i = 0; i < 4; i++) {
-      let x = canvas.width * 0.2 + i * 180;
-      ctx.beginPath();
-      ctx.moveTo(x, canvas.height - 80);
-      ctx.lineTo(x - 10, canvas.height - 110);
-      ctx.lineTo(x + 10, canvas.height - 110);
-      ctx.closePath();
-      ctx.fill();
+function filterArray(array, condition) {
+    var result = [];
+    for (var i = 0; i < array.length; i++) {
+        if (condition(array[i])) {
+            result.push(array[i]);
+        }
     }
-  }
+    return result;
+}
 
-  function animateStars() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawGround();
-
-    for (let star of stars) {
-      star.alpha += star.twinkleSpeed;
-      if (star.alpha > 1 || star.alpha < 0.3) {
-        star.twinkleSpeed *= -1;
-      }
-
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-      ctx.shadowColor = `rgba(${star.color[0]},${star.color[1]},${star.color[2]},${star.alpha})`;
-      ctx.shadowBlur = star.blur;
-      ctx.fillStyle = `rgba(${star.color[0]},${star.color[1]},${star.color[2]},${star.alpha})`;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      star.x += star.dx;
-      if (star.x > canvas.width) star.x = 0;
+function forEachArray(array, callback) {
+    for (var i = 0; i < array.length; i++) {
+        callback(array[i]);
     }
+}
 
-    requestAnimationFrame(animateStars);
-  }
-
-  animateStars();
-
-  const style = document.createElement('style');
-  style.innerHTML = `
-    .shooting-star {
-      width: ${sizeFactor * 4}px;
-      height: ${sizeFactor * 4}px;
-      background: white;
-      border-radius: 50%;
-      position: absolute;
-      z-index: 1;
+function startGame() {
+    game.phase = 'ready';
+    game.totalWins = 0;
+    game.totalLoses = 0;
+    game.totalGames = 0;
+    game.items = { fire: 0, water: 0, moon: 0 };
+    game.activeItem = null;
+    game.foresightMode = false;
+    game.aiNextChoice = null;
+    
+    // 初期配置：侍5体（位置1-5）
+    game.samuraiArmy = [];
+    for (var i = 1; i <= 5; i++) {
+        game.samuraiArmy.push({
+            position: i,
+            type: getRandomSamuraiType(),
+            id: Math.random()
+        });
     }
-  `;
-  document.head.appendChild(style);
+    
+    // 初期配置：鬼5体（位置6-10）
+    game.oniArmy = [];
+    for (var i = 6; i <= 10; i++) {
+        game.oniArmy.push({
+            position: i,
+            type: getRandomOniType(),
+            id: Math.random()
+        });
+    }
+    
+    setupCurrentBattle();
+    
+    document.getElementById('setup').classList.add('hidden');
+    document.getElementById('game').classList.remove('hidden');
+    updateDisplay();
+}
 
-  function showShootingStar() {
-    const star = document.createElement('div');
-    star.className = 'shooting-star';
+function getRandomSamuraiType() {
+    return samuraiTypes[0]; // 全て普通の侍
+}
 
-    const startTop = 10 + Math.random() * 30;
-    const startLeft = 40 + Math.random() * 30;
-    const duration = 0.6 + Math.random() * 1.2;
+function getRandomOniType() {
+    var rand = Math.random();
+    var cumulative = 0;
+    for (var i = 0; i < oniTypes.length; i++) {
+        cumulative += oniTypes[i].chance;
+        if (rand <= cumulative) {
+            return oniTypes[i];
+        }
+    }
+    return oniTypes[0];
+}
 
-    star.style.top = `${startTop}%`;
-    star.style.left = `${startLeft}%`;
-    star.style.animationDuration = `${duration}s`;
+function getRandomItem() {
+    return itemTypes[Math.floor(Math.random() * itemTypes.length)];
+}
 
-    const direction = Math.random();
-    if (direction < 0.4) {
-      star.style.animationName = 'shoot-diagonal';
-    } else if (direction < 0.7) {
-      star.style.animationName = 'shoot-vertical';
+function setupCurrentBattle() {
+    if (game.samuraiArmy.length === 0 || game.oniArmy.length === 0) {
+        return;
+    }
+    
+    // 最前線の侍（最大position）- 安全な実装
+    var maxSamurai = game.samuraiArmy[0];
+    for (var i = 1; i < game.samuraiArmy.length; i++) {
+        if (game.samuraiArmy[i].position > maxSamurai.position) {
+            maxSamurai = game.samuraiArmy[i];
+        }
+    }
+    game.currentSamurai = maxSamurai;
+    
+    // 最前線の鬼（最小position）- 安全な実装
+    var minOni = game.oniArmy[0];
+    for (var i = 1; i < game.oniArmy.length; i++) {
+        if (game.oniArmy[i].position < minOni.position) {
+            minOni = game.oniArmy[i];
+        }
+    }
+    game.currentOni = minOni;
+    
+    // 現在の対戦情報を更新
+    document.getElementById('currentSamuraiEmoji').textContent = game.currentSamurai.type.emoji;
+    document.getElementById('currentSamuraiType').textContent = game.currentSamurai.type.name;
+    document.getElementById('currentOniEmoji').textContent = game.currentOni.type.emoji;
+    document.getElementById('currentOniType').textContent = game.currentOni.type.name;
+}
+
+function updateDisplay() {
+    updateBattlefield();
+    updateItemDisplay();
+    
+    if (game.samuraiArmy.length === 0) {
+        setTimeout(showDefeat, 1500);
+    } else if (game.oniArmy.length === 0) {
+        setTimeout(showVictory, 1500);
+    }
+}
+
+function updateBattlefield() {
+    var positionsContainer = document.getElementById('positions');
+    positionsContainer.innerHTML = '';
+    
+    // 10個のポジション（1-10）を作成
+    for (var i = 1; i <= 10; i++) {
+        var pos = document.createElement('div');
+        pos.className = 'position';
+        
+        // 侍を配置
+        var samurai = findInArray(game.samuraiArmy, function(s) { return s.position === i; });
+        if (samurai) {
+            pos.className += ' samurai';
+            if (samurai === game.currentSamurai) {
+                pos.className += ' active-samurai';
+            }
+            pos.textContent = samurai.type.emoji;
+            
+            var typeLabel = document.createElement('div');
+            typeLabel.className = 'samurai-type';
+            typeLabel.textContent = samurai.type.name;
+            pos.appendChild(typeLabel);
+        }
+        
+        // 鬼を配置
+        var oni = findInArray(game.oniArmy, function(o) { return o.position === i; });
+        if (oni) {
+            pos.className += ' oni';
+            pos.textContent = oni.type.emoji;
+        }
+        
+        positionsContainer.appendChild(pos);
+    }
+}
+
+function updateItemDisplay() {
+    // 炎の剣
+    var fireIcon = document.getElementById('fireItem');
+    var fireCount = document.getElementById('fireCount');
+    fireIcon.className = 'item-icon' + (game.items.fire > 0 ? ' active' : '');
+    fireCount.textContent = '×' + game.items.fire;
+    
+    // 水の剣
+    var waterIcon = document.getElementById('waterItem');
+    var waterCount = document.getElementById('waterCount');
+    waterIcon.className = 'item-icon' + (game.items.water > 0 ? ' active' : '');
+    waterCount.textContent = '×' + game.items.water;
+    
+    // 月の剣
+    var moonIcon = document.getElementById('moonItem');
+    var moonCount = document.getElementById('moonCount');
+    moonIcon.className = 'item-icon' + (game.items.moon > 0 ? ' active' : '');
+    moonCount.textContent = '×' + game.items.moon;
+    
+    // アクティブアイテム表示
+    var noticeEl = document.getElementById('activeItemNotice');
+    if (game.activeItem) {
+        noticeEl.classList.remove('hidden');
+        if (game.activeItem === 'fire') {
+            noticeEl.textContent = '🔥 炎の剣発動中 - 必ず勝利！';
+        } else if (game.activeItem === 'water') {
+            noticeEl.textContent = '💧 水の剣発動中 - 引き分けで勝利！';
+        } else if (game.activeItem === 'moon') {
+            noticeEl.textContent = '🌙 月の剣発動中 - 相手の手が見える！';
+        }
     } else {
-      star.style.animationName = 'shoot-opposite';
+        noticeEl.classList.add('hidden');
     }
+}
 
-    document.body.appendChild(star);
-    setTimeout(() => {
-      star.remove();
-    }, duration * 1000);
-  }
+function useItem(itemType) {
+    if (game.phase !== 'ready' || game.items[itemType] <= 0) return;
+    
+    game.items[itemType]--;
+    game.activeItem = itemType;
+    
+    if (itemType === 'moon') {
+        game.foresightMode = true;
+        game.aiNextChoice = choices[Math.floor(Math.random() * 3)];
+        document.getElementById('foresightArea').classList.remove('hidden');
+        document.getElementById('aiPreview').textContent = game.aiNextChoice;
+    }
+    
+    updateItemDisplay();
+}
 
-  function startShootingStars() {
-    setInterval(() => {
-      showShootingStar();
-    }, 15000);
-  }
+function play(choice) {
+    if (game.phase !== 'ready' || !game.currentSamurai || !game.currentOni) return;
+    
+    game.phase = 'playing';
+    document.getElementById('buttons').style.display = 'none';
+    document.getElementById('countdown').classList.remove('hidden');
+    
+    var steps = ['じゃん', 'けん', 'ポン！'];
+    var index = 0;
+    
+    function showCount() {
+        document.getElementById('countText').textContent = steps[index++];
+        if (index < steps.length) {
+            setTimeout(showCount, 800);
+        } else {
+            setTimeout(function() { executeGame(choice); }, 800);
+        }
+    }
+    showCount();
+}
 
-  window.onload = startShootingStars;
+function executeGame(playerChoice) {
+    var aiChoice;
+    
+    // 月の剣が発動中の場合は事前に決めた手を使用
+    if (game.foresightMode && game.aiNextChoice) {
+        aiChoice = game.aiNextChoice;
+        game.foresightMode = false;
+        game.aiNextChoice = null;
+        document.getElementById('foresightArea').classList.add('hidden');
+    } else {
+        aiChoice = choices[Math.floor(Math.random() * 3)];
+    }
+    
+    var result = getResult(playerChoice, aiChoice);
+    
+    document.getElementById('countdown').classList.add('hidden');
+    document.getElementById('result').classList.remove('hidden');
+    document.getElementById('next').classList.remove('hidden');
+    
+    document.getElementById('playerHand').textContent = emojis[playerChoice];
+    document.getElementById('playerChoice').textContent = playerChoice;
+    document.getElementById('aiHand').textContent = emojis[aiChoice];
+    document.getElementById('aiChoice').textContent = aiChoice;
+    
+    handleResult(result, playerChoice, aiChoice);
+}
+
+function getResult(player, ai) {
+    if (player === ai) return 'draw';
+    return ((player === 'グー' && ai === 'チョキ') || 
+            (player === 'チョキ' && ai === 'パー') || 
+            (player === 'パー' && ai === 'グー')) ? 'win' : 'lose';
+}
+
+function handleResult(result, playerChoice, aiChoice) {
+    game.totalGames++;
+    
+    var actualResult = result;
+    var isBlueOni = game.currentOni && game.currentOni.type.name === '青鬼';
+    var usedItem = game.activeItem; // アイテム情報を保存
+    
+    // アイテム効果を最優先で適用
+    if (game.activeItem === 'fire') {
+        // 炎の剣：必勝（青鬼に対しても有効）
+        actualResult = 'win';
+    } else if (game.activeItem === 'water' && result === 'draw') {
+        // 水の剣：引き分けを勝利に（ただし青鬼とは相殺）
+        if (isBlueOni) {
+            actualResult = 'draw'; // 相殺効果
+        } else {
+            actualResult = 'win';
+        }
+    } else if (isBlueOni && result === 'draw' && game.activeItem !== 'water') {
+        // 青鬼の特殊能力：引き分けで勝利（水の剣未使用時のみ）
+        actualResult = 'lose';
+    }
+    
+    // アクティブアイテムをリセット
+    game.activeItem = null;
+    
+    if (actualResult === 'win') {
+        game.totalWins++;
+        var resultText = 'じゃんけん勝利！';
+        
+        // 炎の剣使用時の特別メッセージ
+        if (usedItem === 'fire') {
+            resultText = '🔥 炎の剣発動！必勝の一撃！';
+        } else if (result === 'draw' && !isBlueOni) {
+            resultText = '💧 水の剣で引き分け勝利！';
+        }
+        
+        document.getElementById('gameResult').innerHTML = '<span class="win">' + resultText + ' 🎉</span>';
+        
+        var outcomeMessage = '侍軍団前進！';
+        if (game.samuraiArmy.length < 10) {
+            outcomeMessage += '新たな仲間が参戦！';
+        }
+        document.getElementById('battleOutcome').innerHTML = '<span class="win">' + outcomeMessage + '</span>';
+        
+        // 全侍が1つ前進
+        forEachArray(game.samuraiArmy, function(samurai) {
+            samurai.position++;
+        });
+        
+        // 新しい侍を位置1に追加（最大10体まで）
+        if (game.samuraiArmy.length < 10) {
+            game.samuraiArmy.push({
+                position: 1,
+                type: getRandomSamuraiType(),
+                id: Math.random()
+            });
+        }
+        
+        // 鬼軍団から倒された鬼を除去
+        if (game.currentOni) {
+            game.oniArmy = filterArray(game.oniArmy, function(oni) {
+                return oni !== game.currentOni;
+            });
+        }
+        
+    } else if (actualResult === 'draw') {
+        // 水の剣と青鬼の相殺の場合のみ
+        if (usedItem === 'water' && isBlueOni && result === 'draw') {
+            document.getElementById('gameResult').innerHTML = '<span class="draw">水の剣と青鬼が相殺！引き分け！ 🤝</span>';
+            document.getElementById('battleOutcome').innerHTML = '<span class="draw">互いの力が拮抗...</span>';
+        } else {
+            // 通常の引き分け
+            document.getElementById('gameResult').innerHTML = '<span class="draw">引き分け 🤝</span>';
+            document.getElementById('battleOutcome').innerHTML = '<span class="draw">決着つかず...</span>';
+        }
+    } else {
+        game.totalLoses++;
+        var loseText = 'じゃんけん敗北...';
+        if (isBlueOni && result === 'draw' && usedItem !== 'water') {
+            loseText = '青鬼の力で引き分け敗北...';
+        }
+        document.getElementById('gameResult').innerHTML = '<span class="lose">' + loseText + ' 😢</span>';
+        
+        var outcomeMessage = '侍が川に落下...鬼軍団前進！';
+        if (game.oniArmy.length < 10) {
+            outcomeMessage += '新たな鬼が参戦！';
+        }
+        document.getElementById('battleOutcome').innerHTML = '<span class="lose">' + outcomeMessage + '</span>';
+        
+        // 敗北した侍を除去
+        if (game.currentSamurai) {
+            game.samuraiArmy = filterArray(game.samuraiArmy, function(samurai) {
+                return samurai !== game.currentSamurai;
+            });
+        }
+        
+        // 全鬼が1つ前進
+        forEachArray(game.oniArmy, function(oni) {
+            oni.position--;
+        });
+        
+        // 新しい鬼を位置10に追加（最大10体まで）
+        if (game.oniArmy.length < 10) {
+            game.oniArmy.push({
+                position: 10,
+                type: getRandomOniType(),
+                id: Math.random()
+            });
+        }
+    }
+    
+    // 3戦毎にアイテム獲得
+    if (game.totalGames % 3 === 0) {
+        var randomItem = getRandomItem();
+        var itemKey = randomItem.effect === 'win' ? 'fire' : 
+                     randomItem.effect === 'draw_win' ? 'water' : 'moon';
+        game.items[itemKey]++;
+        
+        setTimeout(function() {
+            alert('⚔️ ' + randomItem.name + 'を獲得しました！ ' + randomItem.description);
+            updateItemDisplay();
+        }, 1000);
+    }
+    
+    // 次の戦闘準備
+    if (game.samuraiArmy.length > 0 && game.oniArmy.length > 0) {
+        setupCurrentBattle();
+    }
+    
+    updateDisplay();
+}
+
+function showVictory() {
+    document.getElementById('game').classList.add('hidden');
+    document.getElementById('victory').classList.remove('hidden');
+    
+    document.getElementById('victoryStats').innerHTML = 
+        '<h3>⚔️ 勝利の記録 ⚔️</h3>' +
+        '総戦数: ' + game.totalGames + '戦<br>' +
+        '鬼軍団を完全撃破！';
+}
+
+function showDefeat() {
+    document.getElementById('game').classList.add('hidden');
+    document.getElementById('defeat').classList.remove('hidden');
+    
+    document.getElementById('defeatStats').innerHTML = 
+        '<h3>💀 敗北の記録 💀</h3>' +
+        '総戦数: ' + game.totalGames + '戦<br>' +
+        '侍軍団全滅...';
+}
+
+function nextBattle() {
+    game.phase = 'ready';
+    document.getElementById('result').classList.add('hidden');
+    document.getElementById('next').classList.add('hidden');
+    document.getElementById('buttons').style.display = 'block';
+}
+
+function reset() {
+    game = {
+        samuraiArmy: [],
+        oniArmy: [],
+        currentSamurai: null,
+        currentOni: null,
+        totalWins: 0,
+        totalLoses: 0,
+        totalGames: 0,
+        phase: 'ready',
+        items: { fire: 0, water: 0, moon: 0 },
+        activeItem: null,
+        foresightMode: false,
+        aiNextChoice: null
+    };
+    
+    document.getElementById('game').classList.add('hidden');
+    document.getElementById('victory').classList.add('hidden');
+    document.getElementById('defeat').classList.add('hidden');
+    document.getElementById('setup').classList.remove('hidden');
+}
 </script>
 
 </body>
